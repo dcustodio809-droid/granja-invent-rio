@@ -1,6 +1,9 @@
 # Mantém o Supabase (plano gratuito) sempre ativo.
-# O Supabase pausa o projeto depois de ~7 dias sem acesso. Esta tarefa roda
-# todo dia, sozinha, no GitHub e faz uma consulta pequena no banco (só leitura).
+# O Supabase pausa projetos com pouca "atividade de usuário no banco" em 7 dias
+# (a documentação fala em "algumas requisições ao banco por dia").
+# Esta tarefa roda 4 vezes por dia, sozinha, no GitHub e:
+#   1) grava a data/hora na tabela de batimento (função keepalive_ping, migration_12);
+#   2) faz uma leitura pequena em materiais.
 # Ela descobre o endereço e a chave pública (anon) no próprio site publicado,
 # então nenhuma senha ou chave precisa ficar guardada no GitHub.
 #
@@ -12,7 +15,7 @@ name: Manter Supabase ativo
 
 on:
   schedule:
-    - cron: '17 9 * * *' # todo dia às 09:17 UTC (06:17 em Brasília)
+    - cron: '17 */6 * * *' # a cada 6 horas (4 vezes por dia)
   workflow_dispatch: {}
 
 permissions:
@@ -38,16 +41,23 @@ jobs:
 
           ok=""
           for tentativa in 1 2 3; do
-            code=$(curl -s -o resposta.txt -w '%{http_code}' -m 30 \
-              "$url/rest/v1/materials?select=id&limit=1" \
-              -H "apikey: $key" -H "Authorization: Bearer $key" || true)
-            echo "Tentativa $tentativa: resposta $code"
+            # 1) batimento: grava data/hora no banco (escrita real)
+            code=$(curl -s -o resposta.txt -w '%{http_code}' -m 30 -X POST \
+              "$url/rest/v1/rpc/keepalive_ping" \
+              -H "apikey: $key" -H "Authorization: Bearer $key" \
+              -H "Content-Type: application/json" -d '{}' || true)
+            echo "Tentativa $tentativa: batimento respondeu $code $(cat resposta.txt 2>/dev/null)"
             if [ "$code" = "200" ]; then ok=1; break; fi
             sleep 20
           done
 
+          # 2) leitura pequena (não falha a tarefa se der erro)
+          curl -s -o /dev/null -w 'Leitura de materiais: %{http_code}\n' -m 30 \
+            "$url/rest/v1/materials?select=id&limit=1" \
+            -H "apikey: $key" -H "Authorization: Bearer $key" || true
+
           if [ -z "$ok" ]; then
-            echo "O Supabase não respondeu. Se o projeto estiver pausado, reative em https://supabase.com/dashboard"
+            echo "O Supabase não respondeu ao batimento. Se o projeto estiver pausado, reative em https://supabase.com/dashboard"
             exit 1
           fi
           echo "Supabase ativo."

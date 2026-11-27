@@ -12,7 +12,7 @@ Aplicação web para controle de inventário (veículos, máquinas, equipamentos
 ## Fluxo de trabalho obrigatório
 1. Antes de enviar: `npm run build` precisa passar.
 2. Mostrar ao usuário um resumo das mudanças antes do `git push`.
-3. Mudanças de banco: criar `supabase/migration_N.sql` (próxima é a **12**; existem 2 a 11, além de `schema.sql`; 6 a 11 já aplicadas em produção — a 11 padroniza items.location para a lista `LOCATIONS`; na 10 toda entrada tem destination = Almoxarifado). Migrations devem ser idempotentes (`if not exists`). Se não houver Supabase CLI ligado, o usuário executa no SQL Editor do Supabase; dizer exatamente o que colar.
+3. Mudanças de banco: criar `supabase/migration_N.sql` (próxima é a **13**; existem 2 a 12, além de `schema.sql`; 6 a 12 já aplicadas em produção — a 12 cria a tabela `keepalive` e a função `keepalive_ping()` (anon pode chamar) para o batimento — a 11 padroniza items.location para a lista `LOCATIONS`; na 10 toda entrada tem destination = Almoxarifado). Migrations devem ser idempotentes (`if not exists`). Se não houver Supabase CLI ligado, o usuário executa no SQL Editor do Supabase; dizer exatamente o que colar.
 4. Mudanças de UI com layout novo: mostrar um esboço ao usuário antes de programar (ele pediu isso na etiqueta).
 
 ## Estrutura (src/)
@@ -44,7 +44,7 @@ Aplicação web para controle de inventário (veículos, máquinas, equipamentos
 
 ## Ambiente local
 - Repositório em `C:\Users\custo\granja-invent-rio` (Git e Node instalados via winget). `.env.local` com URL e chave anon (ignorado pelo Git).
-- Supabase gratuito pausa após ~7 dias sem uso. O GitHub Action `.github/workflows/manter-supabase-ativo.yml` consulta o banco todo dia (pega URL e chave anon do bundle publicado, sem secrets) para evitar a pausa. Se mesmo assim pausar (ou o GitHub desligar a tarefa após 60 dias sem commits), o usuário clica em "Resume project" no painel e reativa a tarefa na aba Actions.
+- Supabase gratuito pausa após ~7 dias sem uso. O GitHub Action `.github/workflows/manter-supabase-ativo.yml` chama `keepalive_ping()` a cada 6 horas (grava data/hora no banco; pega URL e chave anon do bundle publicado, sem secrets) para evitar a pausa. Uma leitura anônima só 1x por dia NÃO bastou: em 27/11/2026 o Supabase avisou que ia pausar mesmo assim. Se mesmo assim pausar (ou o GitHub desligar a tarefa após 60 dias sem commits), o usuário clica em "Resume project" no painel e reativa a tarefa na aba Actions.
 - `src/pages/Maintenance.jsx` existe no repositório mas não está ligada a nenhuma rota.
 
 ## Histórico
